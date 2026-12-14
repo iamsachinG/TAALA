@@ -4,7 +4,7 @@
 
 TAALA helps you create strong passwords and review their strength privately in your browser.
 
-[Open TAALA](https://usekeyshield.vercel.app/)
+[Open TAALA](https://usetaala.vercel.app/)
 
 ## Create a password
 
