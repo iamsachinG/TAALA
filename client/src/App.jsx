@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Activity, ArrowRight, Check, CheckCircle2, ChevronDown, Copy, Eye, EyeOff, Fingerprint, KeyRound, LockKeyhole, Moon, Monitor, RefreshCw, RotateCw, ShieldCheck, Sparkles, Sun, Trash2, X } from 'lucide-react';
+import { Analytics } from '@vercel/analytics/react';
 import { analyzePassword } from './utils/analyzePassword.js';
 import { entropyBits, generatePassword, getCharacterPool } from './utils/passwordGenerator.js';
 
@@ -77,6 +78,7 @@ function App() {
     </main>
     <footer className="footer"><a className="brand footer-brand" href="#top"><span className="brand-mark">त</span><span>TAALA<small>Passwords, securely yours.</small></span></a><nav><a href="#generator" onClick={()=>setTab('generate')}>Generator</a><a href="#generator" onClick={()=>setTab('analyze')}>Analyzer</a><a href="#about">How it works</a><a href="#about">Privacy</a></nav><span className="footer-credit">© {new Date().getFullYear()} · Built by <a href="https://iamsaching.vercel.app" target="_blank" rel="noreferrer">Sachin Gupta</a></span></footer>
     <AnimatePresence>{toast&&<motion.div className="toast" role="status" initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} exit={{opacity:0,y:8}}><CheckCircle2 size={17}/>{toast}</motion.div>}</AnimatePresence>
+    <Analytics />
   </div>;
 }
 export default App;
