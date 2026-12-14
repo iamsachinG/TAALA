@@ -1,55 +1,25 @@
 # TAALA
 
-TAALA is a privacy-first password generator and security analyzer. Password generation and analysis happen locally in your browser. The Express service exposes a health check and does not accept password values.
+## Strong passwords, without sharing them
 
-## Features
+TAALA helps you create strong passwords and review their strength privately in your browser.
 
-- Generate passwords with medium, strong, and very strong targets.
-- Analyze estimated strength, entropy, length, character diversity, and predictable patterns.
-- Receive practical recommendations for improving a password.
-- Use light, dark, or system theme modes.
-- Use the responsive interface on desktop, tablet, and mobile.
-- Keep passwords private: the app does not upload, store, or log them.
+[Open TAALA](https://usekeyshield.vercel.app/)
 
-## Security and privacy
+## Create a password
 
-Password generation and analysis run on the client. Only the theme preference is saved in local storage. The API has no password-analysis endpoint and receives no password input.
+1. Open **Generate Password**.
+2. Choose a strength target: **Medium**, **Strong**, or **Very strong**.
+3. Select **Generate password**. Use the controls to show, copy, regenerate, or clear it.
 
-Analysis uses a locally bundled common-password list and character-pool entropy estimates. It does not query breached-password databases. Results are estimates, not guarantees that a password is secure or uncompromised.
+## Check a password
 
-## Requirements
+1. Open **Check Password**.
+2. Type or paste a password into the field.
+3. Review its estimated score, character diversity, and recommendations. You can show or clear the entered password at any time.
 
-- Node.js 20.19+ or 22.12+
-- npm
-- Git
+## Your privacy
 
-## Run locally
+Passwords are generated and analyzed in your browser. TAALA does not send, save, or log password values. Only your theme preference is saved in this browser.
 
-```powershell
-git clone https://github.com/iamsachinG/TAALA.git
-cd TAALA
-npm install
-npm --prefix client install
-npm --prefix server install
-npm run dev
-```
-
-Vite serves the client at `http://127.0.0.1:5173`. The optional health endpoint runs at `http://127.0.0.1:4000/api/health`.
-
-Create a production client build with:
-
-```powershell
-npm run build
-```
-
-## Project structure
-
-```text
-TAALA/
-├── api/                 # Vercel health-check function
-├── client/              # React and Vite application
-│   └── src/utils/        # Password generation and analysis
-├── server/              # Optional Express health service
-├── package.json
-└── README.md
-```
+Password scores are estimates based on password structure and a locally bundled common-password list. TAALA does not check breached-password databases, and a score cannot guarantee that a password is secure or uncompromised.
