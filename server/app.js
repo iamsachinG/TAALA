@@ -11,7 +11,7 @@ export function createApp({ clientOrigin = 'http://127.0.0.1:5173', production =
   app.use(rateLimit({ windowMs: 15 * 60 * 1000, limit: 100, standardHeaders: 'draft-8', legacyHeaders: false }));
 
   // The API intentionally has no body parser: it accepts no password or user payload.
-  app.get('/api/health', (_req, res) => res.status(200).json({ status: 'ok', service: 'password-security-analyzer-api' }));
+  app.get('/api/health', (_req, res) => res.status(200).json({ status: 'ok', service: 'keyshield-api' }));
   app.use((_req, res) => res.status(404).json({ error: 'Not found' }));
   app.use((error, _req, res, _next) => {
     if (!production) console.error('Request failed:', error?.message || 'unknown error');

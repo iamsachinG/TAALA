@@ -1,9 +1,9 @@
 {
-  "name": "password-security-analyzer",
+  "name": "keyshield",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Privacy-first password security analyzer for a WSC mini-project",
+  "description": "KeyShield — private password generation and security analysis in your browser",
   "scripts": {
     "dev": "concurrently -k \"npm:dev:server\" \"npm:dev:client\"",
     "dev:client": "npm --prefix client run dev",

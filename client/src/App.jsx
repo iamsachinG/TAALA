@@ -1,95 +1,82 @@
-import { useMemo, useRef, useState } from 'react';
-import { Activity, ArrowRight, Check, CheckCircle2, CircleHelp, Eye, EyeOff, Fingerprint, KeyRound, LockKeyhole, RotateCcw, ShieldCheck, ShieldHalf, Sparkles, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Activity, ArrowRight, Check, CheckCircle2, ChevronDown, Copy, Eye, EyeOff, Fingerprint, KeyRound, LockKeyhole, Moon, Monitor, RefreshCw, RotateCw, ShieldCheck, Sparkles, Sun, Trash2, X } from 'lucide-react';
 import { analyzePassword } from './utils/analyzePassword.js';
+import { entropyBits, generatePassword, getCharacterPool } from './utils/passwordGenerator.js';
 
-const levelClass = (label) => label.toLowerCase().replaceAll(' ', '-');
-
-function Brand() {
-  return <a className="brand" href="#top" aria-label="Password Security Analyzer home"><span className="brand-mark"><ShieldCheck size={21} strokeWidth={2.1} /></span><span>Password<span className="brand-light">Security</span><small>ANALYZER</small></span></a>;
-}
-
-function PrivacyCard() {
-  return <aside className="privacy-card"><div className="privacy-icon"><LockKeyhole size={18} /></div><div><strong>Your password stays yours</strong><p>Analysis happens right here in your browser. Nothing is sent to a server or saved.</p></div><span className="privacy-pill"><span /> LOCAL ONLY</span></aside>;
-}
-
-function Meter({ result }) {
-  const level = result.label ? levelClass(result.label) : 'empty';
-  return <div className={`meter-wrap ${level}`} aria-label={result.label ? `Estimated strength: ${result.label}` : 'Strength meter empty'}>
-    <div className="meter-top"><div><span className="eyebrow">ESTIMATED STRENGTH</span><div className="strength-name">{result.label || 'Waiting for input'}</div></div><span className={`strength-chip ${level}`}>{result.label ? `${result.score}/100` : <><Activity size={13} /> READY</>}</span></div>
-    <div className="meter-track" role="progressbar" aria-label="Estimated password strength" aria-valuemin="0" aria-valuemax="100" aria-valuenow={result.score}><span style={{ width: `${result.score}%` }} /></div>
-    <div className="meter-scale"><span>VERY WEAK</span><span>WEAK</span><span>FAIR</span><span>STRONG</span><span>VERY STRONG</span></div>
-  </div>;
-}
+const initialOptions = { length:20, uppercase:true, lowercase:true, numbers:true, symbols:true };
+const presets = { Medium:{length:14,uppercase:true,lowercase:true,numbers:true,symbols:false}, Strong:{length:20,uppercase:true,lowercase:true,numbers:true,symbols:true}, 'Very strong':{length:32,uppercase:true,lowercase:true,numbers:true,symbols:true} };
 
 function App() {
-  const [password, setPassword] = useState('');
-  const [visible, setVisible] = useState(false);
-  const [analyzed, setAnalyzed] = useState(false);
-  const [error, setError] = useState('');
-  const resultRef = useRef(null);
-  const inputRef = useRef(null);
-  const result = useMemo(() => analyzePassword(password), [password]);
+  const [theme,setTheme] = useState(() => localStorage.getItem('keyshield-theme') || localStorage.getItem('taala-theme') || 'system');
+  const [themeMenuOpen,setThemeMenuOpen] = useState(false);
+  const themeMenuRef = useRef(null);
+  const [dark,setDark] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches);
+  const [tab,setTab] = useState('generate');
+  const [options,setOptions] = useState(initialOptions);
+  const [passwords,setPasswords] = useState([]);
+  const [showGenerated,setShowGenerated] = useState(true);
+  const [input,setInput] = useState('');
+  const [showInput,setShowInput] = useState(false);
+  const [toast,setToast] = useState('');
+  const [error,setError] = useState('');
+  const [preset,setPreset] = useState('');
+  const result = useMemo(() => analyzePassword(input),[input]);
+  const pool = getCharacterPool(options);
+  const entropy = entropyBits(options.length,pool.length);
 
-  function analyze(event) {
-    event?.preventDefault();
-    if (!password) {
-      setError('Enter a password first to see your analysis.');
-      setAnalyzed(false);
-      inputRef.current?.focus();
-      return;
-    }
-    setError('');
-    setAnalyzed(true);
-    window.requestAnimationFrame(() => resultRef.current?.focus({ preventScroll: true }));
+  useEffect(() => {
+    localStorage.setItem('keyshield-theme',theme);
+    const update = () => setDark(theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches));
+    update();
+    document.documentElement.dataset.theme = theme === 'system' ? (dark ? 'dark' : 'light') : theme;
+    const media = matchMedia('(prefers-color-scheme: dark)');
+    media.addEventListener('change',update);
+    return () => media.removeEventListener('change',update);
+  },[theme,dark]);
+  useEffect(() => { if (!toast) return; const timer = setTimeout(() => setToast(''),2200); return () => clearTimeout(timer); },[toast]);
+  useEffect(() => {
+    const closeOnOutsideClick = (event) => { if (!themeMenuRef.current?.contains(event.target)) setThemeMenuOpen(false); };
+    const closeOnEscape = (event) => { if (event.key === 'Escape') setThemeMenuOpen(false); };
+    document.addEventListener('pointerdown',closeOnOutsideClick);
+    window.addEventListener('keydown',closeOnEscape);
+    return () => { document.removeEventListener('pointerdown',closeOnOutsideClick); window.removeEventListener('keydown',closeOnEscape); };
+  },[]);
+
+  function makePasswords(nextOptions=options) {
+    try {
+      const generated = [generatePassword(nextOptions)];
+      setPasswords(generated); setShowGenerated(true); setError('');
+    } catch (e) { setError(e.message); setPasswords([]); }
   }
-
-  function clear() {
-    setPassword('');
-    setVisible(false);
-    setAnalyzed(false);
-    setError('');
-    inputRef.current?.focus();
+  async function copy(value) {
+    try { await navigator.clipboard.writeText(value); setToast('Copied to clipboard'); }
+    catch { setToast('Clipboard access unavailable'); }
   }
-
-  function handleKeyDown(event) {
-    if (event.key === 'Escape' && analyzed) {
-      setAnalyzed(false);
-      setError('');
-    }
+  function applyPreset(name) {
+    const next = {...options,...presets[name]}; setOptions(next); setPreset(name); makePasswords(next);
   }
-
-  return <div id="top" className="app-shell">
-    <div className="ambient ambient-one" /><div className="ambient ambient-two" />
-    <header className="topbar"><Brand /><div className="topbar-right"><span className="top-status"><span className="status-dot" /> ALL SYSTEMS PRIVATE</span><a className="about-link" href="#how-it-works">How it works <ArrowRight size={14} /></a></div></header>
-
-    <main className="main-content">
-      <div className="hero-copy"><div className="hero-kicker"><span><Sparkles size={13} /> A smarter way to check</span></div><h1>Make your next<br /><span>password a strong one.</span></h1><p>Get a thoughtful strength estimate and practical tips. Your password never leaves this device.</p></div>
-
-      <section className="analyzer-card" aria-labelledby="analyzer-title">
-        <div className="card-heading"><div className="card-icon"><Fingerprint size={20} /></div><div><h2 id="analyzer-title">Password checkup</h2><p>Enter a password to see how it holds up.</p></div><span className="encrypted-tag"><LockKeyhole size={12} /> PRIVATE SESSION</span></div>
-
-        <form onSubmit={analyze} noValidate>
-          <label htmlFor="password" className="input-label">YOUR PASSWORD</label>
-          <div className={`password-field ${error ? 'has-error' : ''}`}><KeyRound className="input-key" size={17} aria-hidden="true" /><input ref={inputRef} id="password" name="password" type={visible ? 'text' : 'password'} value={password} onChange={(event) => { setPassword(event.target.value); setError(''); }} onKeyDown={handleKeyDown} placeholder="Type or paste a password" autoComplete="new-password" spellCheck="false" aria-describedby="privacy-note input-hint" aria-invalid={Boolean(error)} /><button className="icon-button reveal-button" type="button" onClick={() => setVisible((current) => !current)} aria-label={visible ? 'Hide password' : 'Show password'} aria-pressed={visible}>{visible ? <EyeOff size={17} /> : <Eye size={17} />}</button></div>
-          {error ? <p className="field-error" role="alert"><CircleHelp size={14} />{error}</p> : <p id="input-hint" className="input-hint">Press <kbd>Enter ↵</kbd> to analyze instantly</p>}
-          <div className="action-row"><button className="analyze-button" type="submit"><ShieldHalf size={17} /> Analyze password <span className="button-enter">↵</span></button><button className="clear-button" type="button" onClick={clear} disabled={!password && !analyzed}><RotateCcw size={15} /> Clear</button></div>
-        </form>
-
-        <div className="card-divider" />
-        <Meter result={result} />
-
-        <section className="checks-section" aria-labelledby="checks-title"><div className="section-heading"><div><h3 id="checks-title">Security checklist</h3><p>Small improvements add up.</p></div><span className="check-count">{password ? `${result.checks.filter((check) => check.passed).length} / ${result.checks.length} checks` : 'AS YOU TYPE'}</span></div><ul className="check-grid">{result.checks.map((check) => <li className={`check-item ${password ? (check.passed ? 'passed' : 'needs-work') : 'idle'}`} key={check.id}><span className="check-icon">{password && check.passed ? <Check size={13} /> : password ? <X size={12} /> : <span className="check-empty" />}</span><span>{check.label}</span></li>)}</ul></section>
-
-        {analyzed && <section ref={resultRef} tabIndex={-1} className="result-section" aria-labelledby="result-title" aria-live="polite"><div className="result-title-row"><div className="result-title-icon"><CheckCircle2 size={17} /></div><div><h3 id="result-title">Your analysis is ready</h3><p>This is an estimate, not a guarantee against compromise.</p></div></div><ul className="recommendations">{result.recommendations.map((tip) => <li key={tip}><span className="tip-arrow">↗</span>{tip}</li>)}</ul></section>}
-        {!analyzed && password && <p className="live-note"><Activity size={14} /> Your checklist and estimate update as you type.</p>}
-      </section>
-
-      <PrivacyCard />
-      <section id="how-it-works" className="how-section"><div className="how-title"><span className="eyebrow">BUILT FOR PRIVACY</span><h2>Simple check. No data trail.</h2></div><div className="how-grid"><div className="how-item"><span className="how-number">01</span><div><h3>Runs on this device</h3><p>The strength check happens locally in your browser.</p></div></div><div className="how-item"><span className="how-number">02</span><div><h3>Nothing gets saved</h3><p>No database, cookies, storage, analytics, or password logs.</p></div></div><div className="how-item"><span className="how-number">03</span><div><h3>Useful, honest guidance</h3><p>Recommendations help you build longer, less predictable passphrases.</p></div></div></div></section>
-      <div className="estimate-note"><CircleHelp size={14} /><span>Strength estimates use simple on-device heuristics. They do not check breach databases or guarantee account security.</span></div>
+  return <div className="app-shell" id="top">
+    <header className="topbar"><a className="brand" href="#top" aria-label="KeyShield home"><span className="brand-mark">K</span><span>KeyShield<small>Passwords, securely yours.</small></span></a><nav className="main-nav"><a href="#generator" onClick={()=>setTab('generate')}>Generator</a><a href="#generator" onClick={()=>setTab('analyze')}>Analyzer</a><a href="#about">About</a><div className="theme-picker" ref={themeMenuRef}><button className="theme-trigger" type="button" aria-haspopup="menu" aria-expanded={themeMenuOpen} aria-label={`Theme mode: ${theme}`} onClick={()=>setThemeMenuOpen(open=>!open)}><span className="theme-icon" aria-hidden="true">{theme==='system'?<Monitor size={15}/>:theme==='dark'?<Moon size={15}/>:<Sun size={15}/>}</span><span>{theme==='system'?'System':theme==='dark'?'Dark':'Light'}</span><ChevronDown size={13} aria-hidden="true"/></button>{themeMenuOpen&&<div className="theme-menu" role="menu" aria-label="Choose theme mode">{[['system','System',Monitor],['light','Light',Sun],['dark','Dark',Moon]].map(([value,label,Icon])=><button key={value} type="button" role="menuitemradio" aria-checked={theme===value} className={`theme-option ${theme===value?'selected':''}`} onClick={()=>{setTheme(value);setThemeMenuOpen(false)}}><Icon size={15}/><span>{label}</span>{theme===value&&<Check size={14} className="theme-check"/>}</button>)}</div>}</div></nav></header>
+    <main>
+      <section className="hero"><div className="hero-kicker"><Sparkles size={15}/> A calmer way to take control</div><h1>Passwords,<br/><span>securely yours.</span></h1><p>Create stronger passwords and understand your password security. Simple, customizable and private by design.</p><div className="tabs" id="generator" role="tablist"><button className={tab==='generate'?'active':''} role="tab" aria-selected={tab==='generate'} onClick={()=>setTab('generate')}><KeyRound size={17}/> Generate Password</button><button className={tab==='analyze'?'active':''} role="tab" aria-selected={tab==='analyze'} onClick={()=>setTab('analyze')}><Fingerprint size={17}/> Check Password</button></div></section>
+      <AnimatePresence mode="wait"><motion.section className="workspace" key={tab} initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-7}} transition={{duration:.2}}>
+        {tab==='generate' ? <div className="tool-card"><div className="card-heading generator-heading"><div className="card-icon"><KeyRound size={20}/></div><div><h2>Password Generator</h2><p>Choose a strength target to create a password on this device.</p></div></div>
+          {passwords.length>0&&<><div className="generated-tools"><button className="text-action" onClick={()=>setShowGenerated(!showGenerated)}>{showGenerated?<EyeOff size={14}/>:<Eye size={14}/>} {showGenerated?'Hide':'Show'} password</button><button className="text-action" onClick={()=>makePasswords()}><RotateCw size={14}/> Regenerate</button><button className="text-action" onClick={()=>setPasswords([])}><Trash2 size={14}/> Clear</button></div><div className="password-list">{passwords.map((value,i)=><div className="generated-row" key={`${i}-${value}`}><code>{showGenerated?value:'•'.repeat(value.length)}</code><button className="icon-action" onClick={()=>copy(value)} aria-label="Copy password"><Copy size={16}/></button></div>)}</div></>}
+          <div className="preset-title"><span>Choose a strength target</span><small>Starting points you can customize</small></div><div className="presets">{Object.entries(presets).map(([name])=><button key={name} onClick={()=>applyPreset(name)} className={`preset ${preset===name?'chosen':''}`}><span>{name}</span></button>)}</div>
+          {error&&<p className="error-note" role="alert">{error}</p>}<div className="generator-footer"><span><Activity size={15}/> {Math.floor(entropy)}-bit estimate</span><button className="primary-button" disabled={!preset} onClick={()=>makePasswords()}><RefreshCw size={16}/> Generate password</button></div>
+        </div> : <div className="tool-card"><div className="card-heading analyzer-heading"><div className="card-icon"><Fingerprint size={20}/></div><div><h2>Password analyzer</h2><p>Review strength and find practical improvements.</p></div></div><label htmlFor="password" className="field-label analyzer-input-label">YOUR PASSWORD</label><div className="password-input analyzer-input"><input id="password" type={showInput?'text':'password'} value={input} onChange={e=>setInput(e.target.value)} autoComplete="new-password" spellCheck="false" placeholder="Type or paste a password"/><button className="icon-action" aria-label={showInput?'Hide password':'Show password'} onClick={()=>setShowInput(!showInput)}>{showInput?<EyeOff size={17}/>:<Eye size={17}/>}</button>{input&&<button className="icon-action" aria-label="Clear password" onClick={()=>{setInput('');setShowInput(false)}}><X size={17}/></button>}</div><div className="meter-wrap"><div className="circular-meter"><div className={`strength-ring ${result.label?.toLowerCase().replaceAll(' ','-')||'empty'}`} role="progressbar" aria-label="Estimated password strength" aria-valuemin={0} aria-valuemax={100} aria-valuenow={result.score}><svg viewBox="0 0 120 120" aria-hidden="true"><circle className="ring-track" cx="60" cy="60" r="50"/><motion.circle className="ring-progress" cx="60" cy="60" r="50" strokeDasharray="314.16" initial={false} animate={{strokeDashoffset:314.16-(result.score/100*314.16)}} transition={{duration:.45,ease:'easeOut'}}/></svg><div className="ring-center"><strong>{input?result.score:'—'}</strong><span>/ 100</span></div></div><div className="ring-caption"><span className="field-label">ESTIMATED STRENGTH</span><strong className={`strength-name ${result.label?.toLowerCase().replaceAll(' ','-')}`}>{result.label||'Waiting for input'}</strong>{input&&<p>Estimated entropy · {result.entropy} bits</p>}</div></div></div>
+          {input&&<><div className="stats-grid"><div><small>Estimated entropy</small><strong>{result.entropy} bits</strong></div><div><small>Length</small><strong>{result.length} characters</strong></div><div><small>Character types</small><strong>{result.categories} of 4</strong></div></div><div className="diversity"><h3>Character diversity</h3><div className="diversity-list">{[['Uppercase',result.upper],['Lowercase',result.lower],['Numbers',result.number],['Symbols',result.symbol]].map(([label,ok])=><span className={ok?'present':''} key={label}>{ok?<Check size={13}/>:<X size={13}/>} {label}</span>)}</div></div><div className="alerts">{result.common&&<p><X size={15}/> Matches a locally bundled common password list.</p>}{result.sequence&&<p><X size={15}/> Contains a familiar sequence or keyboard pattern.</p>}{result.repeated&&<p><X size={15}/> Contains a run of repeated characters.</p>}{result.predictable&&!result.common&&!result.sequence&&!result.repeated&&<p><X size={15}/> May contain a predictable structure such as a date.</p>}</div><div className="recommendations"><h3>Recommendations</h3>{result.recommendations.map(text=><p key={text}><ArrowRight size={14}/>{text}</p>)}</div></>}
+          {!input&&<p className="empty-hint">Your password is analyzed in memory in this browser tab. It is never transmitted or saved.</p>}
+        </div>}
+      </motion.section></AnimatePresence>
+      <div className="privacy-banner"><span className="privacy-icon"><LockKeyhole size={18}/></span><div><strong>Your passwords never leave your device.</strong><p>Generation and analysis happen locally in your browser. Nothing is uploaded or stored.</p></div><span className="local-badge"><i/> PRIVATE BY DESIGN</span></div>
+      <section className="benefits" id="about"><div className="section-intro"><span>MADE FOR EVERYDAY SECURITY</span><h2>Better passwords.<br/>Better digital habits.</h2></div><div className="benefit-grid">{[[KeyRound,'Stronger passwords','Generate passwords tailored to your requirements.'],[Activity,'Complete control','Customize length, complexity and character types.'],[Fingerprint,'Instant security insights','Understand password weaknesses at a glance.'],[LockKeyhole,'Privacy first','Your passwords stay on your device.']].map(([Icon,title,body])=><article className="benefit-card" key={title}><Icon size={20}/><h3>{title}</h3><p>{body}</p></article>)}</div></section>
+      <section className="how-section"><div className="section-intro"><span>THREE SIMPLE STEPS</span><h2>Security that feels simple.</h2></div><div className="steps">{[['01','Choose your requirements','Set the length and character types that work for you.'],['02','Generate or analyze','Create a new password or check one locally.'],['03','Copy and take control','Use it for one account and keep it in a password manager.']].map(([n,title,body])=><article key={n}><span>{n}</span><h3>{title}</h3><p>{body}</p></article>)}</div></section>
+      <section className="privacy-section"><div className="privacy-art"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="privacy-core"><LockKeyhole size={34}/><span>LOCAL</span></div></div><div><span className="section-label">BUILT AROUND YOUR PRIVACY</span><h2>Your passwords<br/>stay yours.</h2><p>KeyShield creates and checks passwords directly in your browser. No uploads, no password storage, no password tracking, and no breach database claims.</p><ul><li><CheckCircle2/>Local password generation</li><li><CheckCircle2/>Local password analysis</li><li><CheckCircle2/>No password history or analytics</li></ul></div></section>
     </main>
-    <footer className="footer"><span>© 2026 Password Security Analyzer</span><span><ShieldCheck size={14} /> WSC EDUCATIONAL PROJECT</span></footer>
+    <footer className="footer"><a className="brand footer-brand" href="#top"><span className="brand-mark">K</span><span>KeyShield<small>Passwords, securely yours.</small></span></a><nav><a href="#generator" onClick={()=>setTab('generate')}>Generator</a><a href="#generator" onClick={()=>setTab('analyze')}>Analyzer</a><a href="#about">How it works</a><a href="#about">Privacy</a></nav><span className="footer-credit">© {new Date().getFullYear()} · Built by <a href="https://iamsaching.vercel.app" target="_blank" rel="noreferrer">Sachin Gupta</a></span></footer>
+    <AnimatePresence>{toast&&<motion.div className="toast" role="status" initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} exit={{opacity:0,y:8}}><CheckCircle2 size={17}/>{toast}</motion.div>}</AnimatePresence>
   </div>;
 }
-
 export default App;

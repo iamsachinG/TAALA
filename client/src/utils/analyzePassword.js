@@ -1,63 +1,47 @@
-const commonPasswords = new Set([
-  'password', 'password1', '123456', '123456789', '12345678', 'qwerty', 'qwerty123',
-  'letmein', 'welcome', 'admin', 'iloveyou', 'abc123', 'monkey', 'dragon', 'passw0rd',
-]);
-const sequences = ['abcdefghijklmnopqrstuvwxyz', '0123456789', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
-
+const commonPasswords = new Set(['password','password1','123456','123456789','12345678','qwerty','qwerty123','letmein','welcome','admin','iloveyou','abc123','monkey','dragon','passw0rd','sunshine','football','trustno1','master','login','princess','starwars','ashley','bailey','shadow','superman','michael','654321','password123','india123']);
+const sequences = ['abcdefghijklmnopqrstuvwxyz','0123456789','qwertyuiop','asdfghjkl','zxcvbnm'];
 function hasSequence(value) {
   const normalized = value.toLowerCase();
-  return sequences.some((sequence) => {
-    for (let i = 0; i <= sequence.length - 4; i += 1) {
-      const run = sequence.slice(i, i + 4);
-      if (normalized.includes(run) || normalized.includes([...run].reverse().join(''))) return true;
-    }
-    return false;
-  });
+  return sequences.some((seq) => Array.from({ length: seq.length - 3 }, (_, i) => seq.slice(i, i + 4)).some((run) => normalized.includes(run) || normalized.includes([...run].reverse().join(''))));
 }
 
 export function analyzePassword(password) {
   const value = typeof password === 'string' ? password : '';
-  const repeated = value.length >= 4 && /(.)\1{3,}/u.test(value);
+  const length = [...value].length;
+  const upper = /[A-Z]/u.test(value), lower = /[a-z]/u.test(value), number = /\d/u.test(value), symbol = /[^\p{L}\p{N}\s]/u.test(value);
+  const repeated = /(.)\1{3,}/u.test(value);
+  const repeatedSequence = /(.{2,})\1+/u.test(value);
   const common = commonPasswords.has(value.toLowerCase());
   const sequence = hasSequence(value);
+  const categories = [upper, lower, number, symbol].filter(Boolean).length;
+  const pool = (upper ? 26 : 0) + (lower ? 26 : 0) + (number ? 10 : 0) + (symbol ? 33 : 0);
+  const entropy = length && pool ? Math.round(length * Math.log2(pool)) : 0;
   const checks = [
-    { id: 'length', label: 'At least 12 characters', passed: [...value].length >= 12 },
-    { id: 'uppercase', label: 'Uppercase letter', passed: /[A-Z]/u.test(value) },
-    { id: 'lowercase', label: 'Lowercase letter', passed: /[a-z]/u.test(value) },
-    { id: 'number', label: 'Number', passed: /\d/u.test(value) },
-    { id: 'symbol', label: 'Special character', passed: /[^\p{L}\p{N}\s]/u.test(value) },
-    { id: 'unique', label: 'Avoids repeated characters', passed: !repeated },
-    { id: 'pattern', label: 'Avoids common sequences', passed: !sequence },
-    { id: 'common', label: 'Not a common password', passed: !common },
+    { id:'length', label:'At least 12 characters', passed:length >= 12 },
+    { id:'uppercase', label:'Uppercase letter', passed:upper },
+    { id:'lowercase', label:'Lowercase letter', passed:lower },
+    { id:'number', label:'Number', passed:number },
+    { id:'symbol', label:'Special character', passed:symbol },
+    { id:'unique', label:'Avoids repeated characters', passed:!repeated },
+    { id:'pattern', label:'Avoids common sequences', passed:!sequence },
+    { id:'common', label:'Not in common password list', passed:!common },
   ];
-
-  if (!value) return { score: 0, label: '', checks, recommendations: ['Enter a password to see a private, on-device estimate.'], common, predictable: false };
-
-  // This is an educational heuristic, not an entropy or breach database calculation.
-  const length = [...value].length;
-  let score = Math.min(48, Math.round((length / 20) * 48));
-  score += [/[a-z]/u, /[A-Z]/u, /\d/u, /[^\p{L}\p{N}\s]/u].filter((pattern) => pattern.test(value)).length * 7;
-  if (length >= 16) score += 12;
-  if (length >= 20) score += 8;
+  if (!value) return { score:0,label:'',checks,recommendations:['Enter a password to see a private, on-device estimate.'],common,predictable:false,entropy,length,categories,upper,lower,number,symbol,repeated,sequence };
+  // Entropy is a rough character-pool estimate; predictable structure lowers the score.
+  let score = Math.min(82, Math.round(entropy * .75));
+  score += Math.max(0, categories - 1) * 6;
   if (common) score = Math.min(score, 8);
-  if (sequence) score -= 18;
-  if (repeated) score -= 18;
-  if (/(19|20)\d{2}|(?:password|qwerty|admin)/iu.test(value)) score -= 12;
+  if (sequence) score -= 15;
+  if (repeated || repeatedSequence) score -= 12;
+  if (/(19|20)\d{2}|(?:password|qwerty|admin)/iu.test(value)) score -= 10;
   score = Math.max(0, Math.min(100, score));
-
-  let label = 'Very Weak';
-  if (score >= 82) label = 'Very Strong';
-  else if (score >= 64) label = 'Strong';
-  else if (score >= 42) label = 'Fair';
-  else if (score >= 20) label = 'Weak';
-
+  let label = score >= 82 ? 'Very Strong' : score >= 64 ? 'Strong' : score >= 42 ? 'Medium' : score >= 20 ? 'Weak' : 'Very Weak';
   const recommendations = [];
-  if (length < 16) recommendations.push('Try a longer passphrase; 16 or more characters is a useful target.');
-  if (common || sequence) recommendations.push('Avoid familiar words, keyboard walks, and predictable sequences.');
-  if (repeated) recommendations.push('Use varied characters instead of long repeated runs.');
-  if (!/[A-Z]/u.test(value) || !/[a-z]/u.test(value)) recommendations.push('Mix letter cases, or use several unrelated words.');
-  if (!/\d/u.test(value) && !/[^\p{L}\p{N}\s]/u.test(value)) recommendations.push('Add variety if it helps you create a unique phrase.');
-  if (!recommendations.length) recommendations.push('Good structure. Keep this password unique to one account and use a password manager.');
-
-  return { score, label, checks, recommendations, common, predictable: sequence || repeated || /(19|20)\d{2}/u.test(value) };
+  if (length < 16) recommendations.push('Use a longer password or passphrase; length is one of the strongest improvements.');
+  if (common || sequence) recommendations.push('Avoid familiar passwords, keyboard walks, and predictable sequences.');
+  if (repeated || repeatedSequence) recommendations.push('Avoid repeated characters and repeated chunks.');
+  if (categories < 3) recommendations.push('Add variety, or use a longer set of unrelated words.');
+  if (/(19|20)\d{2}/u.test(value)) recommendations.push('Avoid dates and other personal details that someone could guess.');
+  if (!recommendations.length) recommendations.push('Good structure. Use a unique password for this account and store it in a password manager.');
+  return { score,label,checks,recommendations,common,predictable:sequence||repeated||repeatedSequence||/(19|20)\d{2}/u.test(value),entropy,length,categories,upper,lower,number,symbol,repeated,sequence };
 }
