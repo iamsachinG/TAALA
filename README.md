@@ -1,6 +1,6 @@
-# KeyShield
+# TAALA
 
-KeyShield is a privacy-first password generator and security analyzer. Password generation and analysis happen locally in your browser. The Express service exposes a health check and does not accept password values.
+TAALA is a privacy-first password generator and security analyzer. Password generation and analysis happen locally in your browser. The Express service exposes a health check and does not accept password values.
 
 ## Features
 
@@ -26,8 +26,8 @@ Analysis uses a locally bundled common-password list and character-pool entropy 
 ## Run locally
 
 ```powershell
-git clone https://github.com/iamsachinG/KeyShield.git
-cd KeyShield
+git clone https://github.com/iamsachinG/TAALA.git
+cd TAALA
 npm install
 npm --prefix client install
 npm --prefix server install
@@ -45,7 +45,7 @@ npm run build
 ## Project structure
 
 ```text
-KeyShield/
+TAALA/
 ├── api/                 # Vercel health-check function
 ├── client/              # React and Vite application
 │   └── src/utils/        # Password generation and analysis

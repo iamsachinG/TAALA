@@ -1,9 +1,9 @@
 {
-  "name": "keyshield",
+  "name": "taala",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "KeyShield — private password generation and security analysis in your browser",
+  "description": "TAALA — private password generation and security analysis in your browser",
   "scripts": {
     "dev": "concurrently -k \"npm:dev:server\" \"npm:dev:client\"",
     "dev:client": "npm --prefix client run dev",
